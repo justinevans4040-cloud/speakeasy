@@ -1,0 +1,70 @@
+﻿SpeakEasy — Uptodown listing paste
+=================================
+
+CREATE A NEW APP in the Developers Console.
+Do NOT open or reuse RackRunner draft 1000814162.
+
+--------------------------------------------------------------------
+General information
+--------------------------------------------------------------------
+Name:
+SpeakEasy
+
+Operating System:
+Android
+
+Directory / Category:
+Tools (or Productivity — pick the closest match)
+
+Package name (auto from APK):
+com.wakeforged.speakeasy
+
+Official website:
+https://github.com/justinevans4040-cloud/speakeasy
+
+Author:
+ForgeFront Systems
+
+Privacy policy (paste if field exists / link in description):
+https://github.com/justinevans4040-cloud/speakeasy/blob/main/PRIVACY.md
+
+Icon file:
+icon-512.png
+
+Featured image (1024x500):
+featured-1024x500.png
+
+--------------------------------------------------------------------
+Short description (max 70 characters)
+--------------------------------------------------------------------
+Talk to text with style. On-device Whisper. Export TXT, MD, JSON.
+
+--------------------------------------------------------------------
+Full description (50+ words) — English
+--------------------------------------------------------------------
+SpeakEasy is talk-to-text with style — a Prohibition-era Dictation Room in black and gold, not another gray voice-notes clone.
+
+Tap Start dictating and watch your words land in an editable transcript on this device. Speech runs through Whisper on-device. SpeakEasy does not upload your transcript to a SpeakEasy cloud account.
+
+When you are done, copy the text or Save in the format you actually need: plain text, Markdown, or JSON (Settings → Export). Drafts stay local. The first run downloads a small speech model (~40MB); after that, dictation can run from cache offline.
+
+This Android build (com.wakeforged.speakeasy) unlocks full dictation for Uptodown. Microphone permission is required. English on-device model.
+
+--------------------------------------------------------------------
+License / distribution (Manage File Licensing)
+--------------------------------------------------------------------
+Distribution model: Free
+  (Android APK unlocks full dictation today. Paid unlock / Stripe later — do not claim IAP on this upload.)
+IAP: No
+Subscription: No
+Ads: No
+License type: Proprietary
+
+--------------------------------------------------------------------
+Version notes
+--------------------------------------------------------------------
+Version: 1.2.0
+versionCode: 2
+Development stage: Final Release
+Changelog:
+SpeakEasy 1.2.0 for Android — Dictation Room UI, on-device Whisper, export TXT / Markdown / JSON, local drafts.
