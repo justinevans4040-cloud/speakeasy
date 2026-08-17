@@ -50,3 +50,6 @@ npm run build:windows
 Version 1.2.0 launches in demonstration mode until Microsoft Store reports an active `speakeasy_monthly` subscription or an owned `speakeasy_lifetime` durable add-on. Demonstration mode leaves the interface and settings pages available to explore while blocking dictation, transcript editing, copying, saving, exporting, microphone testing, and saved-setting changes.
 
 The Electron main process runs the bundled `store-license.ps1` bridge inside the packaged Windows app. The bridge uses `Windows.Services.Store.StoreContext` to discover the two associated add-ons by their Partner Center in-app offer tokens and verifies ownership against Microsoft Store. No payment information or SpeakEasy account is created or stored. Purchase buttons open the matching Microsoft Store add-on listing; **Restore purchase** rechecks the current Microsoft account.
+
+## Repository Operations Template
+This repository follows the standard operating files: STATUS.md, ROADMAP.md, CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, GOVERNANCE.md, and REPO_TEMPLATE.md.
