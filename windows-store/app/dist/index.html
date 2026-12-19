@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>SpeakEasy by ForgeFront</title>
+  <link rel="icon" href="./assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-view="dictation" data-access="checking">
+  <a class="skip-link" href="#main">Skip to the transcript</a>
+  <div class="app-shell">
+    <aside class="rail" aria-label="SpeakEasy navigation">
+      <div class="rail-brand">
+        <img class="rail-emblem" src="./assets/speakeasy-emblem.png" alt="" />
+        <div><strong>SpeakEasy</strong><span>by ForgeFront Systems</span></div>
+      </div>
+      <nav class="rail-nav" aria-label="Sections">
+        <button class="nav-btn active" data-nav="dictation" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></span>Dictation Room</button>
+        <button class="nav-btn" data-nav="sessions" type="button"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg></span>Sessions<span class="nav-count" id="sessionCount">0</span></button>
+        <button class="nav-btn" data-nav="settings" type="button"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>Settings</button>
+      </nav>
+      <section class="plan-card" id="planCard" aria-live="polite">
+        <p class="kicker" id="planKicker">Checking your access</p>
+        <strong id="planTitle">One moment…</strong>
+        <span id="planDetail"></span>
+        <div class="plan-meter" id="planMeter" hidden><span id="planMeterFill"></span></div>
+        <button class="button button-gold button-block" id="btnPlanUnlock" type="button" hidden>Unlock SpeakEasy</button>
+      </section>
+      <dl class="ledger">
+        <div><dt>Speech engine</dt><dd id="ledgerEngine">On this PC</dd></div>
+        <div><dt>Transcripts</dt><dd>Stay on this PC</dd></div>
+        <div><dt>Account</dt><dd>None needed</dd></div>
+      </dl>
+    </aside>
+
+    <main class="stage" id="main">
+      <!-- ================= DICTATION ================= -->
+      <section class="view" id="viewDictation" data-view-panel="dictation" aria-labelledby="dictTitle">
+        <header class="stage-header">
+          <div>
+            <p class="kicker">The Dictation Room</p>
+            <h1 id="dictTitle"><input class="session-title" id="sessionTitle" type="text" maxlength="90" placeholder="Untitled session" aria-label="Session title" /></h1>
+            <p class="stage-sub" id="sessionMeta">New session</p>
+          </div>
+          <div class="header-tools">
+            <div class="status-pill" id="statusPill" role="status" aria-live="polite" data-mode="idle"><span class="dot" aria-hidden="true"></span><span id="statusText">Ready</span></div>
+            <time class="timer" id="recordTimer" aria-label="Recording time">0:00</time>
+          </div>
+        </header>
+
+        <div class="banner" id="accessBanner" hidden>
+          <div><strong id="accessBannerTitle"></strong><span id="accessBannerText"></span></div>
+          <button class="button button-gold" id="btnBannerUnlock" type="button">See options</button>
+        </div>
+        <div class="banner banner-info" id="engineBanner" hidden>
+          <div><strong id="engineBannerTitle"></strong><span id="engineBannerText"></span></div>
+          <div class="banner-actions"><div class="mini-progress" id="engineProgress" hidden><span id="engineProgressFill"></span></div><button class="button button-quiet" id="btnEngineAction" type="button" hidden></button></div>
+        </div>
+
+        <section class="paper" aria-label="Transcript">
+          <div class="paper-toolbar" role="toolbar" aria-label="Transcript tools">
+            <div class="segmented" role="radiogroup" aria-label="Writing mode">
+              <button type="button" role="radio" data-mode-choice="raw" aria-checked="true">Raw</button>
+              <button type="button" role="radio" data-mode-choice="polished" aria-checked="false">Polished</button>
+            </div>
+            <div class="toolbar-spacer"></div>
+            <button class="tool" id="btnCopy" type="button" title="Copy all (Ctrl+Shift+C)">Copy</button>
+            <div class="export-group">
+              <select id="exportFormat" aria-label="Export format"></select>
+              <button class="tool" id="btnExport" type="button" title="Export (Ctrl+S)">Export</button>
+            </div>
+            <button class="tool" id="btnClear" type="button">Clear</button>
+            <button class="tool" id="btnNewSession" type="button" title="New session (Ctrl+N)">New session</button>
+          </div>
+          <textarea id="transcript" class="transcript" spellcheck="true" aria-label="Transcript. Dictated words appear here and you can edit them." placeholder="Press Start dictating (or Ctrl+Enter) and talk. Your words appear here, and you can edit them any time."></textarea>
+          <p class="live-line" id="liveLine" aria-live="off" hidden><span class="live-tag">Hearing</span><span id="liveText"></span></p>
+          <footer class="paper-footer">
+            <div class="stats" aria-live="polite"><span id="statWords">0 words</span><span id="statChars">0 characters</span><span id="statTime">0:00 dictated</span><span id="statPace">— wpm</span></div>
+            <span class="saved" id="savedState">Saved on this PC</span>
+          </footer>
+        </section>
+
+        <section class="deck" aria-label="Dictation controls">
+          <div class="deck-meter" aria-hidden="true"><canvas id="levelCanvas" width="360" height="56"></canvas></div>
+          <button class="record" id="btnRecord" type="button" aria-pressed="false"><span class="record-ring" aria-hidden="true"></span><span class="record-label" id="recordLabel">Start dictating</span></button>
+          <div class="deck-info">
+            <span class="engine-chip" id="engineChip">Balanced · English</span>
+            <span class="hint">Ctrl+Enter here · <kbd id="anywhereHint">Ctrl+Shift+Space</kbd> anywhere in Windows</span>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================= SESSIONS ================= -->
+      <section class="view" id="viewSessions" data-view-panel="sessions" hidden aria-labelledby="sessTitle">
+        <header class="stage-header">
+          <div><p class="kicker">Your library</p><h1 id="sessTitle">Sessions</h1><p class="stage-sub">Every dictation is kept on this PC. Search, reopen, export, or delete.</p></div>
+          <div class="header-tools"><input class="search" id="sessionSearch" type="search" placeholder="Search transcripts" aria-label="Search sessions" /></div>
+        </header>
+        <div class="session-list" id="sessionList" role="list"></div>
+        <p class="empty" id="sessionEmpty" hidden>No sessions yet. Your first dictation will appear here.</p>
+      </section>
+
+      <!-- ================= SETTINGS ================= -->
+      <section class="view" id="viewSettings" data-view-panel="settings" hidden aria-labelledby="setTitle">
+        <header class="stage-header">
+          <div><p class="kicker">Tune the room</p><h1 id="setTitle">Settings</h1><p class="stage-sub">Changes apply right away.</p></div>
+          <div class="header-tools"><button class="button button-quiet" id="btnRestoreDefaults" type="button">Restore defaults</button></div>
+        </header>
+        <div class="settings">
+          <nav class="settings-nav" aria-label="Settings sections" role="tablist">
+            <button role="tab" class="tab active" data-tab="dictation" aria-selected="true" type="button">Dictation</button>
+            <button role="tab" class="tab" data-tab="vocabulary" aria-selected="false" type="button">Vocabulary &amp; commands</button>
+            <button role="tab" class="tab" data-tab="audio" aria-selected="false" type="button">Microphone</button>
+            <button role="tab" class="tab" data-tab="anywhere" aria-selected="false" type="button">Dictate Anywhere</button>
+            <button role="tab" class="tab" data-tab="privacy" aria-selected="false" type="button">Privacy &amp; storage</button>
+            <button role="tab" class="tab" data-tab="export" aria-selected="false" type="button">Export</button>
+            <button role="tab" class="tab" data-tab="accessibility" aria-selected="false" type="button">Accessibility</button>
+            <button role="tab" class="tab" data-tab="license" aria-selected="false" type="button">Plan &amp; purchases</button>
+            <button role="tab" class="tab" data-tab="about" aria-selected="false" type="button">About</button>
+          </nav>
+          <form class="settings-body" id="settingsForm" autocomplete="off">
+            <section class="pane active" data-pane="dictation" role="tabpanel">
+              <h2>Dictation</h2>
+              <div class="row"><label for="setLanguage">Language you speak<small>English models are built in. Other languages download a multilingual model once.</small></label><select id="setLanguage" name="language"></select></div>
+              <label class="row switch"><span>Translate into English<small>Speak any supported language and get English text.</small></span><input type="checkbox" name="translate" role="switch" /></label>
+              <fieldset class="row"><legend>Recognition quality<small>Fast and Balanced are built in. Best Accuracy is a one-time download.</small></legend>
+                <div class="quality-grid" id="qualityGrid">
+                  <label class="quality"><input type="radio" name="quality" value="fast" /><strong>Fast</strong><span>Lowest CPU use</span><em data-quality-status="fast"></em></label>
+                  <label class="quality"><input type="radio" name="quality" value="balanced" /><strong>Balanced</strong><span>Recommended</span><em data-quality-status="balanced"></em></label>
+                  <label class="quality"><input type="radio" name="quality" value="best" /><strong>Best Accuracy</strong><span>Most accurate · heavier on CPU</span><em data-quality-status="best"></em></label>
+                </div>
+              </fieldset>
+              <label class="row switch"><span>Live preview<small>Shows what SpeakEasy is hearing while you talk.</small></span><input type="checkbox" name="livePreview" role="switch" /></label>
+              <label class="row switch"><span>Automatic punctuation<small>Off gives you plain words; you can still say “comma” or “period”.</small></span><input type="checkbox" name="autoPunctuation" role="switch" /></label>
+              <label class="row switch"><span>Smart capitalization<small>Capitalizes sentences and “I”.</small></span><input type="checkbox" name="smartCapitalization" role="switch" /></label>
+              <label class="row switch"><span>Remove filler words<small>Drops um, uh, er and parenthetical “you know”.</small></span><input type="checkbox" name="removeFillers" role="switch" /></label>
+              <label class="row switch"><span>Profanity filter<small>Masks strong language, e.g. s***.</small></span><input type="checkbox" name="profanityFilter" role="switch" /></label>
+              <fieldset class="row"><legend>Writing mode<small>Polished also removes stutters and finishes sentences.</small></legend><div class="choices"><label><input type="radio" name="defaultMode" value="raw" /> Raw dictation</label><label><input type="radio" name="defaultMode" value="polished" /> Polished</label></div></fieldset>
+              <fieldset class="row"><legend>Where new words go</legend><div class="choices"><label><input type="radio" name="insertAt" value="caret" /> Where I click in the text</label><label><input type="radio" name="insertAt" value="end" /> Always at the end</label></div></fieldset>
+            </section>
+
+            <section class="pane" data-pane="vocabulary" role="tabpanel">
+              <h2>Vocabulary &amp; commands</h2>
+              <label class="stack">Custom vocabulary<small>Names, brands and jargon, one per line. SpeakEasy corrects close mishearings to your spelling (for example “Forge Front” → “ForgeFront”).</small><textarea name="customVocabulary" rows="6" placeholder="ForgeFront&#10;Kubernetes&#10;Dr. Okonkwo"></textarea></label>
+              <label class="stack">Text replacements<small>“spoken phrase = text”, one per line. Use {newline} for a line break.</small><textarea name="replacements" rows="6" placeholder="my email = name@example.com&#10;sign off = Best regards,{newline}Sam"></textarea></label>
+              <label class="row switch"><span>Apply text replacements</span><input type="checkbox" name="applyReplacements" role="switch" /></label>
+              <label class="row switch"><span>Voice commands<small>Say the commands below while dictating.</small></span><input type="checkbox" name="voiceCommands" role="switch" /></label>
+              <table class="command-table" id="commandTable"><caption class="sr-only">Voice commands</caption><thead><tr><th scope="col">Say</th><th scope="col">Result</th></tr></thead><tbody></tbody></table>
+            </section>
+
+            <section class="pane" data-pane="audio" role="tabpanel">
+              <h2>Microphone</h2>
+              <div class="row"><label for="setMicrophone">Microphone</label><select id="setMicrophone" name="microphone"><option value="default">Windows default</option></select></div>
+              <div class="mic-test"><button class="button button-quiet" id="btnTestMic" type="button">Test microphone</button><div class="meter" aria-hidden="true"><span id="micMeter"></span></div><span id="micTestStatus" aria-live="polite">Speak after you press Test.</span></div>
+              <label class="row switch"><span>Noise suppression</span><input type="checkbox" name="noiseSuppression" role="switch" /></label>
+              <label class="row switch"><span>Echo cancellation</span><input type="checkbox" name="echoCancellation" role="switch" /></label>
+              <label class="row switch"><span>Automatic gain</span><input type="checkbox" name="autoGainControl" role="switch" /></label>
+              <label class="stack">Speech detection sensitivity <output id="sensitivityOut"></output><small>Higher picks up quiet voices; lower ignores background noise.</small><input type="range" name="silenceSensitivity" min="1" max="10" step="1" /></label>
+              <div class="row"><label for="setPause">Pause before a phrase is written<small>Longer pauses suit slow, thoughtful dictation.</small></label><select id="setPause" name="pauseMs"><option value="500">Short (0.5 s)</option><option value="800">Normal (0.8 s)</option><option value="1200">Relaxed (1.2 s)</option><option value="2000">Long (2 s)</option></select></div>
+              <label class="row switch"><span>Audio cues<small>Soft tones when dictation starts and stops.</small></span><input type="checkbox" name="audioCues" role="switch" /></label>
+              <p class="note">If the microphone is blocked, open <button class="linklike" type="button" data-external="micPrivacy">Windows microphone privacy settings</button> and allow SpeakEasy.</p>
+            </section>
+
+            <section class="pane" data-pane="anywhere" role="tabpanel">
+              <h2>Dictate Anywhere</h2>
+              <p class="lead-note">Talk into any app — email, Word, Slack, a browser. Press the shortcut, speak, press it again, and SpeakEasy types it right where you were working.</p>
+              <label class="row switch"><span>Enable Dictate Anywhere</span><input type="checkbox" name="anywhereEnabled" role="switch" /></label>
+              <div class="row"><label for="setShortcut">Shortcut</label><select id="setShortcut" name="anywhereShortcut"><option value="Control+Shift+Space">Ctrl + Shift + Space</option><option value="Control+Alt+Space">Ctrl + Alt + Space</option><option value="Alt+Shift+D">Alt + Shift + D</option><option value="Control+Alt+D">Ctrl + Alt + D</option><option value="F9">F9</option><option value="F10">F10</option></select></div>
+              <p class="note" id="shortcutStatus" aria-live="polite"></p>
+              <label class="row switch"><span>Type into the active app<small>Off copies the text so you can paste it yourself.</small></span><input type="checkbox" name="anywhereAutoPaste" role="switch" /></label>
+              <label class="row switch"><span>Restore my clipboard afterwards</span><input type="checkbox" name="anywhereRestoreClipboard" role="switch" /></label>
+              <label class="row switch"><span>Also keep it in the current session</span><input type="checkbox" name="anywhereKeep" role="switch" /></label>
+              <label class="row switch"><span>Keep running in the system tray when closed<small>So the shortcut works with the window closed.</small></span><input type="checkbox" name="trayMode" role="switch" /></label>
+            </section>
+
+            <section class="pane" data-pane="privacy" role="tabpanel">
+              <h2>Privacy &amp; storage</h2>
+              <div class="privacy-facts">
+                <div><strong>Speech recognition runs on this PC.</strong><span>Audio is never uploaded. The SpeakEasy window has no internet access at all.</span></div>
+                <div><strong>Transcripts stay here.</strong><span>Sessions are stored in SpeakEasy’s private storage on this PC.</span></div>
+                <div><strong>Downloads only when you ask.</strong><span>Optional speech models come from Hugging Face, checked against a fixed fingerprint.</span></div>
+              </div>
+              <label class="row switch"><span>Save sessions automatically</span><input type="checkbox" name="autoSave" role="switch" /></label>
+              <label class="row switch"><span>Keep audio recordings with sessions<small>Off by default. When on, you can replay and export each recording.</small></span><input type="checkbox" name="retainAudio" role="switch" /></label>
+              <div class="row"><span>Storage used<small id="storageDetail">Calculating…</small></span><span></span></div>
+              <div class="model-list" id="modelList"></div>
+              <div class="danger-zone">
+                <button class="button button-danger" id="btnDeleteAll" type="button">Delete all sessions and recordings</button>
+                <button class="button button-quiet" id="btnShowPrivacy" type="button">Read the privacy policy</button>
+              </div>
+            </section>
+
+            <section class="pane" data-pane="export" role="tabpanel">
+              <h2>Export</h2>
+              <div class="row"><label for="setExportFormat">Default format</label><select id="setExportFormat" name="exportFormat"></select></div>
+              <label class="row switch"><span>Include title and date<small>Adds a heading to TXT, Markdown and Word files.</small></span><input type="checkbox" name="includeHeader" role="switch" /></label>
+              <label class="row switch"><span>Add the date to file names</span><input type="checkbox" name="includeDate" role="switch" /></label>
+            </section>
+
+            <section class="pane" data-pane="accessibility" role="tabpanel">
+              <h2>Accessibility</h2>
+              <div class="row"><label for="setTextSize">Transcript text size</label><select id="setTextSize" name="textSize"><option value="standard">Standard</option><option value="large">Large</option><option value="xlarge">Extra large</option></select></div>
+              <div class="row"><label for="setFont">Transcript typeface</label><select id="setFont" name="transcriptFont"><option value="serif">Serif (typewriter paper)</option><option value="sans">Sans-serif</option><option value="mono">Monospace</option></select></div>
+              <label class="row switch"><span>High contrast</span><input type="checkbox" name="highContrast" role="switch" /></label>
+              <label class="row switch"><span>Reduce motion</span><input type="checkbox" name="reducedMotion" role="switch" /></label>
+              <label class="row switch"><span>Spell check in the transcript</span><input type="checkbox" name="spellcheck" role="switch" /></label>
+            </section>
+
+            <section class="pane" data-pane="license" role="tabpanel">
+              <h2>Plan &amp; purchases</h2>
+              <div class="license-detail" id="licenseDetail"></div>
+              <div class="license-actions">
+                <button class="button button-gold" id="btnLicenseUnlock" type="button">See unlock options</button>
+                <button class="button button-quiet" id="btnRestorePurchases" type="button">Restore purchases</button>
+                <button class="button button-quiet" id="btnManageSub" type="button" data-external="subscriptions">Manage subscription</button>
+              </div>
+              <p class="note" id="licenseMessage" aria-live="polite"></p>
+            </section>
+
+            <section class="pane" data-pane="about" role="tabpanel">
+              <h2>About SpeakEasy</h2>
+              <dl class="about">
+                <div><dt>Version</dt><dd id="aboutVersion">—</dd></div>
+                <div><dt>Speech engine</dt><dd>Whisper, running on this PC</dd></div>
+                <div><dt>Active model</dt><dd id="aboutModel">—</dd></div>
+                <div><dt>Microsoft Store ID</dt><dd>9NN1J22323MG</dd></div>
+                <div><dt>Publisher</dt><dd>ForgeFront Systems</dd></div>
+              </dl>
+              <h3>Keyboard shortcuts</h3>
+              <table class="command-table"><tbody>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Start or stop dictating</td></tr>
+                <tr><td id="aboutAnywhere"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd></td><td>Dictate Anywhere (any app)</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Export the transcript</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Copy the whole transcript</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>New session</td></tr>
+                <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Settings</td></tr>
+              </tbody></table>
+              <div class="license-actions">
+                <button class="button button-quiet" type="button" data-external="review">Rate SpeakEasy</button>
+                <button class="button button-quiet" type="button" data-external="support">Email support</button>
+                <button class="button button-quiet" type="button" id="btnShowPrivacy2">Privacy policy</button>
+              </div>
+            </section>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= PAYWALL ================= -->
+  <div class="overlay" id="paywall" hidden>
+    <section class="dialog paywall" role="dialog" aria-modal="true" aria-labelledby="paywallTitle" aria-describedby="paywallText">
+      <button class="dialog-close" id="btnPaywallClose" type="button" aria-label="Close">×</button>
+      <p class="kicker" id="paywallKicker">Keep the room open</p>
+      <h2 id="paywallTitle">Unlock SpeakEasy</h2>
+      <p id="paywallText">Private dictation that never leaves your PC. Pick the way you want to pay.</p>
+      <div class="offers">
+        <article class="offer">
+          <span class="offer-tag">Flexible</span>
+          <h3>Monthly</h3>
+          <p class="price"><strong id="priceMonthly">$2.99</strong><small>per month</small></p>
+          <p class="offer-note">Cancel any time from your Microsoft account.</p>
+          <button class="button button-quiet button-block" id="btnBuyMonthly" type="button">Subscribe monthly</button>
+        </article>
+        <article class="offer featured">
+          <span class="offer-tag">Best value</span>
+          <h3>Lifetime</h3>
+          <p class="price"><strong id="priceLifetime">$9.99</strong><small>one time</small></p>
+          <p class="offer-note">Pay once. Every future update included.</p>
+          <button class="button button-gold button-block" id="btnBuyLifetime" type="button">Buy lifetime</button>
+        </article>
+      </div>
+      <ul class="feature-list">
+        <li>Unlimited on-device dictation, live preview and Polished mode</li>
+        <li>Dictate Anywhere: type into any app with one shortcut</li>
+        <li>20 languages, translation to English, custom vocabulary and voice commands</li>
+        <li>Session library with search and Word, Markdown, subtitle and JSON export</li>
+      </ul>
+      <p class="paywall-msg" id="paywallMsg" aria-live="polite">Payment is handled by Microsoft Store. No SpeakEasy account needed.</p>
+      <div class="dialog-actions"><button class="button button-quiet" id="btnPaywallRestore" type="button">Restore purchases</button><button class="button button-quiet" id="btnPaywallLater" type="button">Not now</button></div>
+    </section>
+  </div>
+
+  <!-- ================= CONFIRM ================= -->
+  <div class="overlay" id="confirm" hidden>
+    <section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+      <h2 id="confirmTitle">Are you sure?</h2>
+      <p id="confirmText"></p>
+      <div class="dialog-actions"><button class="button button-quiet" id="btnConfirmCancel" type="button">Cancel</button><button class="button button-danger-solid" id="btnConfirmOk" type="button">Confirm</button></div>
+    </section>
+  </div>
+
+  <!-- ================= WELCOME ================= -->
+  <div class="overlay" id="welcome" hidden>
+    <section class="dialog welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+      <img class="welcome-emblem" src="./assets/speakeasy-emblem.png" alt="SpeakEasy emblem" />
+      <h2 id="welcomeTitle">Welcome to the Dictation Room</h2>
+      <p id="welcomeTrial">You have 3 days of full access. No account, no card.</p>
+      <ol class="welcome-steps">
+        <li><strong>Talk.</strong> Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or the big button and speak naturally.</li>
+        <li><strong>Edit.</strong> Your words land on the page. Fix anything by typing.</li>
+        <li><strong>Anywhere.</strong> Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> in any app to dictate straight into it.</li>
+        <li><strong>Commands.</strong> Say “new line”, “comma” or “scratch that”.</li>
+      </ol>
+      <div class="dialog-actions"><button class="button button-gold" id="btnWelcomeGo" type="button">Start dictating</button></div>
+    </section>
+  </div>
+
+  <!-- ================= PRIVACY POLICY ================= -->
+  <div class="overlay" id="privacyDialog" hidden>
+    <section class="dialog privacy-dialog" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+      <button class="dialog-close" data-close="privacyDialog" type="button" aria-label="Close">×</button>
+      <h2 id="privacyTitle">SpeakEasy privacy policy</h2>
+      <div class="policy" id="privacyBody" tabindex="0"></div>
+    </section>
+  </div>
+
+  <div class="toast-stack" id="toasts" aria-live="polite" aria-atomic="false"></div>
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
