@@ -28,7 +28,13 @@ const server = http.createServer((req, res) => {
     res.end("not found");
     return;
   }
-  res.writeHead(200, { "Content-Type": mime[extname(file)] || "application/octet-stream" });
+  const headers = {
+    "Content-Type": mime[extname(file)] || "application/octet-stream",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+    "Cross-Origin-Resource-Policy": "same-origin",
+  };
+  res.writeHead(200, headers);
   res.end(readFileSync(file));
 });
 

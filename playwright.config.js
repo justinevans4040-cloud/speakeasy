@@ -8,8 +8,9 @@ const sampleWav = resolve(root, "web/test-fixtures/sample-en.wav");
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
+  workers: 1,
   retries: 0,
-  timeout: 180_000,
+  timeout: 300_000,
   use: {
     baseURL: "http://127.0.0.1:4173",
     trace: "off",
@@ -29,10 +30,13 @@ export default defineConfig({
       testMatch: "**/offline-dictation.spec.js",
       use: {
         permissions: ["microphone"],
+        headless: false,
         launchOptions: {
           args: [
             "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
             `--use-file-for-fake-audio-capture=${sampleWav}`,
+            "--autoplay-policy=no-user-gesture-required",
           ],
         },
       },

@@ -70,9 +70,12 @@ for (const vp of viewports) {
     await capture(page, "05-expired-unlock", vp);
     await page.locator("#btnContinuePreview").click();
 
-    await page.evaluate(() => localStorage.setItem("speakeasy_payhip_unlocked_v1", "1"));
-    await page.reload();
-    await expect(page.locator("#licenseBanner")).toHaveAttribute("data-access", "full");
+    await page.addInitScript(() => {
+      localStorage.setItem("speakeasy_payhip_unlocked_v1", "1");
+      globalThis.Capacitor = { getPlatform: () => "android" };
+    });
+    await page.goto("/");
+    await expect(page.locator("#licenseBanner")).toHaveAttribute("data-access", "full", { timeout: 15_000 });
     await capture(page, "06-unlocked", vp);
   });
 }

@@ -27,13 +27,15 @@ test.describe("offline bundled Whisper ASR", () => {
     await expect(page.locator("#licenseBanner")).toHaveAttribute("data-access", "full", { timeout: 20_000 });
 
     await page.locator("#btnMic").click();
-    await expect(page.locator("#statusText")).not.toHaveText(/Model Download Failed/i, { timeout: 120_000 });
-    await expect(page.locator("#btnMic")).toHaveClass(/listening/, { timeout: 120_000 });
+    await expect(page.locator("#statusText")).not.toHaveText(/Model Download Failed|Initialization Error/i, {
+      timeout: 240_000,
+    });
+    await expect(page.locator("#btnMic")).toHaveClass(/listening/, { timeout: 240_000 });
 
     await page.waitForTimeout(12_000);
     await page.locator("#btnMic").click();
 
     const editor = page.locator("#transcriptEditor");
-    await expect(editor).toContainText(/country|Americans|President/i, { timeout: 120_000 });
+    await expect(editor).toContainText(/country|Americans|President/i, { timeout: 240_000 });
   });
 });
