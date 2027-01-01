@@ -18,7 +18,7 @@ const required = [
   "electron/preload.js",
   "electron/store-license.ps1",
   "electron/package.json",
-  "web/assets/speakeasy-emblem.png",
+  "web/assets/ff-gold-emblem.png",
   "web/assets/icon-192.png",
   "web/assets/icon-512.png",
   "web/assets/icon-maskable.png",
@@ -58,7 +58,10 @@ for (const file of tracked.filter((name) => /\.(gradle|properties|json|js|mjs|ts
 if (existsSync(resolve(root, "web/index.html"))) {
   const html = readFileSync(resolve(root, "web/index.html"), "utf8");
   if (!html.includes("Content-Security-Policy")) failures.push("web/index.html has no Content Security Policy.");
-  if (!html.includes("huggingface.co")) failures.push("CSP does not permit HuggingFace model downloads.");
+  if (html.includes("huggingface.co") || html.includes("jsdelivr")) {
+    failures.push("CSP must not allow remote model CDNs (bundled offline models only).");
+  }
+  if (html.includes("frame-ancestors")) failures.push("CSP meta must not set frame-ancestors.");
   if (html.includes("landing.html")) failures.push("web/index.html still links to the obsolete marketing page.");
   if (html.includes("wake-emblem-original")) failures.push("web/index.html still references the incorrect WAKE emblem.");
   if (html.includes("style=\"")) failures.push("web/index.html contains inline styling instead of the canonical stylesheet.");

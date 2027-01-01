@@ -38,10 +38,26 @@ if (existsSync(legacyRemote)) {
 const strict = process.env.ANDROID_BUNDLE_CHECK === "1";
 const bundledIndex = resolve(root, "android/app/src/main/assets/public/index.html");
 const distIndex = resolve(root, "dist/index.html");
+const modelOnnx = resolve(root, "dist/models/Xenova/whisper-base.en/onnx/encoder_model_quantized.onnx");
+if (strict && !existsSync(modelOnnx)) {
+  failures.push("dist/models/Xenova/whisper-base.en ONNX bundle missing from build output.");
+}
+
+const pluginsJson = resolve(root, "android/app/src/main/assets/capacitor.plugins.json");
+if (strict) {
+  if (!existsSync(pluginsJson)) failures.push("capacitor.plugins.json missing after cap sync.");
+  else if (!readFileSync(pluginsJson, "utf8").includes("@capacitor/browser")) {
+    failures.push("capacitor.plugins.json must register @capacitor/browser.");
+  }
+}
+
 if (existsSync(bundledIndex)) {
   const html = readFileSync(bundledIndex, "utf8");
   if (html.includes("wakeforged.com/speakeasy")) {
     failures.push("Bundled Android index.html references remote wakeforged.com/speakeasy wrapper.");
+  }
+  if (html.includes("huggingface.co")) {
+    failures.push("Bundled Android index.html must not reference huggingface.co in CSP.");
   }
 } else if (strict) {
   if (!existsSync(distIndex)) failures.push("dist/index.html missing — run npm run build before cap sync.");

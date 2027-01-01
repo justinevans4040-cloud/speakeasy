@@ -24,36 +24,17 @@ export async function verifyPayhipLicense(licenseKey, productSecret, fetchImpl) 
       return { ok: false, reason: "invalid_json" };
     }
 
-    if (!response.ok) {
-      return { ok: false, reason: "http_error", status: response.status, body };
+    if (response.status !== 200) {
+      const reason = response.status === 400 ? "invalid" : "http_error";
+      return { ok: false, reason, status: response.status, body };
     }
 
-    const enabled =
-      body?.enabled === true ||
-      body?.data?.enabled === true ||
-      body?.license?.enabled === true;
-
-    const validFlag =
-      body?.valid === true ||
-      body?.success === true ||
-      body?.data?.valid === true ||
-      body?.status === "valid";
-
-    const invalid =
-      body?.valid === false ||
-      body?.success === false ||
-      body?.enabled === false ||
-      body?.data?.enabled === false;
-
-    if (invalid || body?.disabled === true) {
-      return { ok: false, reason: body?.enabled === false || body?.data?.enabled === false ? "disabled" : "invalid", body };
-    }
-
-    if ((validFlag || enabled) && enabled !== false) {
+    const data = body?.data;
+    if (data && typeof data === "object" && !Array.isArray(data) && data.enabled === true) {
       return { ok: true, body };
     }
 
-    return { ok: false, reason: "unknown_response", body };
+    return { ok: false, reason: "invalid", body };
   } catch (error) {
     return {
       ok: false,

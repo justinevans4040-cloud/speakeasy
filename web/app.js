@@ -8,6 +8,7 @@ import {
   PAYHIP_LISTING_URL,
 } from "./lib/access.js";
 import { isAndroidApp, isWindowsApp, getPlatformKind } from "./lib/platform.js";
+import { openExternalUrl } from "./lib/open-external-url.js";
 
 const DRAFT_KEY = "speakeasy_draft_v1";
 const SETTINGS_KEY = "speakeasy_settings_v1";
@@ -241,13 +242,7 @@ async function refreshLicense({ announce = false } = {}) {
 }
 
 async function openPayhipListing() {
-  const url = PAYHIP_LISTING_URL;
-  try {
-    const { Browser } = await import("@capacitor/browser");
-    await Browser.open({ url });
-  } catch {
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
+  await openExternalUrl(PAYHIP_LISTING_URL);
 }
 
 async function purchaseUnlock() {
@@ -457,8 +452,8 @@ function handleFailure(mode, details = "") {
       msg = "Insufficient RAM available to process the audio chunk safely.";
       break;
     case "offline_first_launch":
-      title = "First Launch Offline";
-      msg = "The initial run requires internet connectivity once to download the 40MB Whisper model. Subsequent runs work 100% offline.";
+      title = "Speech Model Missing";
+      msg = "The bundled Whisper model could not be loaded. Reinstall SpeakEasy or contact support.";
       break;
     case "transcribe_fail":
       title = "Transcription Error";
@@ -479,8 +474,14 @@ async function loadTransformers() {
     const mod = await import("./vendor/transformers/transformers.min.js");
     transformersEnv = mod.env;
     pipelineFn = mod.pipeline;
-    transformersEnv.allowLocalModels = false;
-    transformersEnv.useBrowserCache = true;
+    transformersEnv.allowLocalModels = true;
+    transformersEnv.allowRemoteModels = false;
+    transformersEnv.localModelPath = "./models/";
+    transformersEnv.useBrowserCache = false;
+    const onnxWasm = transformersEnv.backends?.onnx?.wasm;
+    if (onnxWasm) {
+      onnxWasm.wasmPaths = "./vendor/transformers/";
+    }
   }
   return { env: transformersEnv, pipeline: pipelineFn };
 }
@@ -489,22 +490,17 @@ async function loadTransformers() {
 async function ensureEngine() {
   if (transcriber) return transcriber;
 
-  if (!navigator.onLine && !localStorage.getItem("speakeasy_model_cached")) {
-    handleFailure("offline_first_launch");
-    throw new Error("First launch requires internet connectivity.");
-  }
-
   ui.progressWrap.hidden = false;
-  ui.progressLabel.textContent = "Downloading the private speech model (~40MB)…";
-  setStatus("Downloading Model", "live");
+  ui.progressLabel.textContent = "Loading the private speech model…";
+  setStatus("Loading Model", "live");
 
   try {
     const { pipeline } = await loadTransformers();
 
     const modelByQuality = {
-      fast: "Xenova/whisper-tiny.en",
+      fast: "Xenova/whisper-base.en",
       balanced: "Xenova/whisper-base.en",
-      best: "Xenova/whisper-small.en",
+      best: "Xenova/whisper-base.en",
     };
     transcriber = await pipeline(
       "automatic-speech-recognition",

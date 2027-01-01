@@ -18,4 +18,12 @@ describe("capacitor offline bundle config", () => {
     const cfg = readFileSync(resolve(root, "web/lib/build-config.js"), "utf8");
     assert.ok(cfg.includes("https://payhip.com/b/lt21w"));
   });
+
+  it("CSP allows Payhip only (no Hugging Face CDN)", () => {
+    const html = readFileSync(resolve(root, "web/index.html"), "utf8");
+    assert.ok(html.includes("https://payhip.com"));
+    assert.ok(!html.includes("huggingface.co"));
+    assert.ok(!html.includes("jsdelivr"));
+    assert.ok(!html.includes("frame-ancestors"));
+  });
 });

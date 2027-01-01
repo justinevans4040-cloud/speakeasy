@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
     "icons": "node scripts/generate-icons.mjs",
-    "build": "node scripts/build-web.mjs",
+    "build": "node scripts/bundle-forgefront-fonts.mjs && node scripts/build-web.mjs",
+    "models:bundle": "node scripts/bundle-whisper-models.mjs",
     "stage:windows": "node scripts/stage-windows.mjs",
     "build:windows": "npm run stage:windows && npm --prefix electron run dist",
     "verify": "node scripts/verify-repository.mjs",
@@ -27,6 +28,10 @@
   },
   "devDependencies": {
     "@capacitor/cli": "6.2.0",
+    "@fontsource/barlow-condensed": "5.2.5",
+    "@fontsource/chakra-petch": "5.2.5",
+    "@fontsource/jetbrains-mono": "5.2.5",
+    "@fontsource/space-grotesk": "5.2.5",
     "@playwright/test": "1.49.1",
     "sharp": "0.35.3"
   },

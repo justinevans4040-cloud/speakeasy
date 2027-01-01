@@ -7,42 +7,47 @@ function mockFetch(handler) {
 }
 
 describe("payhip license verify", () => {
-  it("accepts valid enabled license", async () => {
+  it("accepts real Payhip 200 shape (data.enabled, no valid field)", async () => {
     const result = await verifyPayhipLicense(
       "GOOD-KEY",
       "secret",
       mockFetch(async () => ({
+        status: 200,
         ok: true,
-        json: async () => ({ success: true, enabled: true, valid: true }),
+        json: async () => ({
+          data: { enabled: true, license_key: "GOOD-KEY", uses: 1 },
+        }),
       })),
     );
     assert.equal(result.ok, true);
   });
 
-  it("rejects invalid license", async () => {
+  it("rejects real Payhip 400 invalid shape (data array)", async () => {
     const result = await verifyPayhipLicense(
       "BAD-KEY",
       "secret",
       mockFetch(async () => ({
-        ok: true,
-        json: async () => ({ success: false, enabled: false }),
+        status: 400,
+        ok: false,
+        json: async () => ({ data: [], error: true }),
       })),
     );
     assert.equal(result.ok, false);
-    assert.ok(["invalid", "disabled"].includes(result.reason));
+    assert.equal(result.reason, "invalid");
   });
 
-  it("rejects disabled license", async () => {
+  it("rejects disabled license in 200 body", async () => {
     const result = await verifyPayhipLicense(
       "OFF-KEY",
       "secret",
       mockFetch(async () => ({
+        status: 200,
         ok: true,
-        json: async () => ({ success: true, enabled: false }),
+        json: async () => ({ data: { enabled: false, license_key: "OFF-KEY" } }),
       })),
     );
     assert.equal(result.ok, false);
-    assert.equal(result.reason, "disabled");
+    assert.equal(result.reason, "invalid");
   });
 
   it("surfaces network errors", async () => {
@@ -62,11 +67,12 @@ describe("payhip license verify", () => {
       "KEY",
       "secret",
       mockFetch(async () => ({
+        status: 200,
         ok: true,
-        json: async () => ({ maybe: true }),
+        json: async () => ({ data: [] }),
       })),
     );
     assert.equal(result.ok, false);
-    assert.equal(result.reason, "unknown_response");
+    assert.equal(result.reason, "invalid");
   });
 });

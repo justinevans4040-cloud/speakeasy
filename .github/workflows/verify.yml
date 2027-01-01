@@ -23,6 +23,9 @@ jobs:
       - name: Install Root Dependencies
         run: npm install
 
+      - name: Bundle offline Whisper model
+        run: npm run models:bundle
+
       - name: Build Web Application
         env:
           VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
@@ -35,7 +38,18 @@ jobs:
         run: npx playwright install chromium --with-deps
 
       - name: Playwright access flows (incl. offline / airplane mode)
+        env:
+          HEAD_SHA: ${{ github.sha }}
         run: npm run test:e2e
+
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots-${{ github.sha }}
+          path: playwright-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
 
   verify-and-build-windows:
     runs-on: windows-latest
@@ -64,6 +78,9 @@ jobs:
       - name: Build Store bridge
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File electron/store-bridge/build.ps1
+
+      - name: Bundle offline Whisper model
+        run: npm run models:bundle
 
       - name: Build Web Application
         env:
@@ -110,6 +127,9 @@ jobs:
 
       - name: Install Root Dependencies
         run: npm install
+
+      - name: Bundle offline Whisper model
+        run: npm run models:bundle
 
       - name: Build web assets
         env:
