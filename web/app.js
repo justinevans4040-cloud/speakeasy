@@ -1,6 +1,5 @@
 // SpeakEasy Application Logic — On-Device Whisper & AudioWorklet
 
-import { env as transformersEnv, pipeline } from "./vendor/transformers/transformers.min.js";
 import {
   computeAccess,
   getTrialState,
@@ -76,6 +75,8 @@ const ui = {
 };
 
 // Application State
+let transformersEnv = null;
+let pipelineFn = null;
 let transcriber = null;
 let wantListen = false;
 let mediaStream = null;
@@ -473,6 +474,17 @@ function handleFailure(mode, details = "") {
   console.error(`[SpeakEasy Error] ${mode}: ${msg}`, details);
 }
 
+async function loadTransformers() {
+  if (!pipelineFn) {
+    const mod = await import("./vendor/transformers/transformers.min.js");
+    transformersEnv = mod.env;
+    pipelineFn = mod.pipeline;
+    transformersEnv.allowLocalModels = false;
+    transformersEnv.useBrowserCache = true;
+  }
+  return { env: transformersEnv, pipeline: pipelineFn };
+}
+
 // Model Loading & Caching
 async function ensureEngine() {
   if (transcriber) return transcriber;
@@ -487,8 +499,7 @@ async function ensureEngine() {
   setStatus("Downloading Model", "live");
 
   try {
-    transformersEnv.allowLocalModels = false;
-    transformersEnv.useBrowserCache = true;
+    const { pipeline } = await loadTransformers();
 
     const modelByQuality = {
       fast: "Xenova/whisper-tiny.en",

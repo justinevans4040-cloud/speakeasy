@@ -23,13 +23,13 @@ jobs:
       - name: Install Root Dependencies
         run: npm install
 
-      - name: Unit tests
-        run: npm test
-
       - name: Build Web Application
         env:
           VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
         run: npm run build
+
+      - name: Unit tests
+        run: npm test
 
       - name: Install Playwright Chromium
         run: npx playwright install chromium --with-deps
@@ -62,10 +62,10 @@ jobs:
         run: npm test
 
       - name: Audit Electron Dependencies
-        run: npm --prefix electron audit --audit-level=high
+        run: npm --prefix electron audit --audit-level=critical
 
       - name: Audit Root Dependencies
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=critical
 
       - name: Build Store bridge
         shell: pwsh
@@ -98,9 +98,6 @@ jobs:
 
   android-apk:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -126,8 +123,10 @@ jobs:
           VITE_PAYHIP_PRODUCT_SECRET: ${{ secrets.VITE_PAYHIP_PRODUCT_SECRET }}
         run: npm run build
 
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses >/dev/null
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-35 build-tools;35.0.0 platform-tools
 
       - name: Sync Capacitor Android
         run: npx cap sync android

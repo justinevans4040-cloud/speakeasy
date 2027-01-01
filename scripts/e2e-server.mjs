@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const web = join(root, "web");
+const web = existsSync(join(root, "dist", "index.html")) ? join(root, "dist") : join(root, "web");
 if (!existsSync(join(web, "index.html"))) {
   spawnSync(process.execPath, ["scripts/build-web.mjs"], { cwd: root, stdio: "inherit" });
 }
