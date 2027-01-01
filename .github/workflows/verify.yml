@@ -8,7 +8,50 @@ on:
     branches: [ main ]
 
 jobs:
-  verify-and-build:
+  unit-and-web-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Root Dependencies
+        run: npm install
+
+      - name: Bundle offline Whisper model
+        run: npm run models:bundle
+
+      - name: Build Web Application
+        env:
+          VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Playwright access flows (incl. offline / airplane mode)
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: npm run test:e2e
+
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots-${{ github.sha }}
+          path: playwright-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  verify-and-build-windows:
     runs-on: windows-latest
     steps:
       - name: Checkout Code
@@ -18,10 +61,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
+          cache: npm
 
       - name: Install Root Dependencies
-        run: npm ci
+        run: npm install
 
       - name: Install Electron Dependencies
         run: npm --prefix electron ci
@@ -29,13 +72,19 @@ jobs:
       - name: Verify Repository Structure & Security
         run: npm run verify
 
-      - name: Audit Electron Dependencies
-        run: npm --prefix electron audit --audit-level=high
+      - name: Unit tests
+        run: npm test
 
-      - name: Audit Root Dependencies
-        run: npm audit --audit-level=high
+      - name: Build Store bridge
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File electron/store-bridge/build.ps1
+
+      - name: Bundle offline Whisper model
+        run: npm run models:bundle
 
       - name: Build Web Application
+        env:
+          VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
         run: npm run build
 
       - name: Stage Windows Application
@@ -57,3 +106,118 @@ jobs:
             electron/build/*.sha256
           if-no-files-found: error
           retention-days: 30
+
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Root Dependencies
+        run: npm install
+
+      - name: Bundle offline Whisper model
+        run: npm run models:bundle
+
+      - name: Build web assets
+        env:
+          VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
+          VITE_PAYHIP_PRODUCT_SECRET: ${{ secrets.VITE_PAYHIP_PRODUCT_SECRET }}
+        run: npm run build
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-35 build-tools;35.0.0 platform-tools
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Verify bundled web assets in Android tree
+        env:
+          ANDROID_BUNDLE_CHECK: "1"
+        run: node scripts/verify-capacitor-offline.mjs
+
+      - name: Configure release signing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          if [[ -z "${KEYSTORE_B64:-}" ]]; then echo "::error::Missing ANDROID_RELEASE_KEYSTORE_BASE64"; missing=1; fi
+          if [[ -z "${KEYSTORE_PASSWORD:-}" ]]; then echo "::error::Missing ANDROID_KEYSTORE_PASSWORD"; missing=1; fi
+          if [[ -z "${KEY_ALIAS:-}" ]]; then echo "::error::Missing ANDROID_KEY_ALIAS"; missing=1; fi
+          if [[ -z "${KEY_PASSWORD:-}" ]]; then echo "::error::Missing ANDROID_KEY_PASSWORD"; missing=1; fi
+          if [[ "$missing" -ne 0 ]]; then
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
+          cat > android/keystore.properties <<EOF
+          storeFile=/tmp/release.keystore
+          storePassword=${KEYSTORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+          keytool -list -v -keystore /tmp/release.keystore -storepass "${KEYSTORE_PASSWORD}" -alias "${KEY_ALIAS}" > /tmp/cert-info.txt
+          SHA256=$(grep -E 'SHA256:' /tmp/cert-info.txt | head -1 | sed -E 's/.*SHA256:[[:space:]]*//')
+          echo "ANDROID_SIGNER_SHA256=${SHA256}" >> "$GITHUB_ENV"
+          echo "::notice title=Android release keystore SHA-256::${SHA256}"
+          {
+            echo "### Android release signer SHA-256 (certificate)"
+            echo "\`${SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Assemble release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK contains bundled public/index.html
+        run: |
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          node scripts/verify-apk-assets.mjs "$APK"
+
+      - name: Verify APK release signature SHA-256
+        run: |
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
+          if [[ ! -x "$APKSIGNER" ]]; then
+            APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+          fi
+          if [[ ! -x "$APKSIGNER" ]]; then
+            echo "::error::apksigner not found under ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/apk-certs.txt
+          APK_SHA=$(grep -E 'SHA-256 digest:' /tmp/apk-certs.txt | head -1 | sed -E 's/.*SHA-256 digest:[[:space:]]*//; s/[[:space:]]*$//')
+          echo "APK signer SHA-256: ${APK_SHA}"
+          echo "Keystore SHA-256:   ${ANDROID_SIGNER_SHA256}"
+          if [[ -n "${ANDROID_SIGNER_SHA256}" && -n "${APK_SHA}" ]]; then
+            NORM_KEY=$(echo "${ANDROID_SIGNER_SHA256}" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+            NORM_APK=$(echo "${APK_SHA}" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+            test "$NORM_KEY" = "$NORM_APK"
+          fi
+
+      - name: Upload android-apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

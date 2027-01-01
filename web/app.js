@@ -1,6 +1,14 @@
 // SpeakEasy Application Logic — On-Device Whisper & AudioWorklet
 
-import { env as transformersEnv, pipeline } from "./vendor/transformers/transformers.min.js";
+import {
+  computeAccess,
+  getTrialState,
+  isPayhipUnlocked,
+  verifyAndUnlockPayhip,
+  PAYHIP_LISTING_URL,
+} from "./lib/access.js";
+import { isAndroidApp, isWindowsApp, getPlatformKind } from "./lib/platform.js";
+import { openExternalUrl } from "./lib/open-external-url.js";
 
 const DRAFT_KEY = "speakeasy_draft_v1";
 const SETTINGS_KEY = "speakeasy_settings_v1";
@@ -56,16 +64,20 @@ const ui = {
   licenseTitle: document.getElementById("licenseTitle"),
   licenseDetail: document.getElementById("licenseDetail"),
   btnOpenUpgrade: document.getElementById("btnOpenUpgrade"),
-  upgradeModal: document.getElementById("upgradeModal"),
-  btnCloseUpgrade: document.getElementById("btnCloseUpgrade"),
-  btnContinueDemo: document.getElementById("btnContinueDemo"),
-  btnBuyMonthly: document.getElementById("btnBuyMonthly"),
-  btnBuyLifetime: document.getElementById("btnBuyLifetime"),
-  btnRestorePurchase: document.getElementById("btnRestorePurchase"),
+  trialPill: document.getElementById("trialPill"),
+  unlockModal: document.getElementById("unlockModal"),
+  btnCloseUnlock: document.getElementById("btnCloseUnlock"),
+  btnBuyUnlock: document.getElementById("btnBuyUnlock"),
+  unlockAndroidBlock: document.getElementById("unlockAndroidBlock"),
+  licenseKeyInput: document.getElementById("licenseKeyInput"),
+  btnSubmitLicense: document.getElementById("btnSubmitLicense"),
+  btnContinuePreview: document.getElementById("btnContinuePreview"),
   purchaseMessage: document.getElementById("purchaseMessage"),
 };
 
 // Application State
+let transformersEnv = null;
+let pipelineFn = null;
 let transcriber = null;
 let wantListen = false;
 let mediaStream = null;
@@ -81,8 +93,8 @@ let pendingConfirmAction = null;
 let previouslyFocusedElement = null;
 let settings = loadSettings();
 let micTestStream = null;
-let licenseState = { access: "checking", entitlement: null, products: {} };
-let upgradePreviouslyFocused = null;
+let licenseState = { access: "checking", mode: "checking", trialDaysLeft: 0, platform: "web" };
+let unlockPreviouslyFocused = null;
 
 const TARGET_SR = 16000;
 const MAX_BUFFER_SECONDS = 4;
@@ -97,89 +109,198 @@ function hasFullAccess() {
   return licenseState.access === "full";
 }
 
-function openUpgrade() {
-  upgradePreviouslyFocused = document.activeElement;
-  ui.upgradeModal.hidden = false;
-  ui.btnBuyLifetime.focus();
+function isPreviewMode() {
+  return licenseState.access === "preview";
 }
 
-function closeUpgrade() {
-  ui.upgradeModal.hidden = true;
-  if (upgradePreviouslyFocused instanceof HTMLElement) upgradePreviouslyFocused.focus();
-  upgradePreviouslyFocused = null;
+function openUnlock() {
+  unlockPreviouslyFocused = document.activeElement;
+  ui.unlockModal.hidden = false;
+  ui.purchaseMessage.textContent = "";
+  configureUnlockModal();
+  ui.btnBuyUnlock.focus();
+}
+
+function closeUnlock() {
+  ui.unlockModal.hidden = true;
+  if (unlockPreviouslyFocused instanceof HTMLElement) unlockPreviouslyFocused.focus();
+  unlockPreviouslyFocused = null;
 }
 
 function requireFullAccess() {
   if (hasFullAccess()) return true;
-  openUpgrade();
+  openUnlock();
   return false;
 }
 
+function configureUnlockModal() {
+  const android = isAndroidApp();
+  const windows = isWindowsApp();
+  ui.unlockAndroidBlock.hidden = !android;
+  ui.btnBuyUnlock.textContent = android ? "Buy on Payhip" : "Unlock full version";
+  ui.btnBuyUnlock.dataset.platform = android ? "android" : windows ? "windows" : "web";
+  if (android) {
+    ui.purchaseMessage.textContent = "";
+  } else if (windows) {
+    ui.purchaseMessage.textContent = "One-time unlock through Microsoft Store. No SpeakEasy account required.";
+  } else {
+    ui.purchaseMessage.textContent = "Install SpeakEasy on Android or Windows to unlock the full version.";
+  }
+}
+
+function updateTrialPill() {
+  const show =
+    hasFullAccess() &&
+    licenseState.mode === "trial" &&
+    Number(licenseState.trialDaysLeft) > 0;
+  ui.trialPill.hidden = !show;
+  if (show) {
+    const days = licenseState.trialDaysLeft;
+    ui.trialPill.textContent = `Trial: ${days} day${days === 1 ? "" : "s"} left`;
+  }
+}
+
 function applyLicenseState(state) {
-  licenseState = state && typeof state === "object" ? state : { access: "demo", products: {} };
+  licenseState = state && typeof state === "object"
+    ? state
+    : { access: "preview", mode: "preview", trialDaysLeft: 0, platform: getPlatformKind() };
+
   const unlocked = hasFullAccess();
-  ui.licenseBanner.dataset.access = unlocked ? "full" : "demo";
+  const preview = isPreviewMode();
+
+  ui.licenseBanner.dataset.access = unlocked ? "full" : preview ? "preview" : "demo";
   ui.btnOpenUpgrade.hidden = unlocked;
+  updateTrialPill();
+
   ui.transcriptEditor.contentEditable = String(unlocked);
   ui.transcriptEditor.classList.toggle("demo-locked", !unlocked);
   ui.transcriptEditor.dataset.placeholder = unlocked
     ? "Your transcript will appear here. You can also type or edit at any time."
-    : "Demo mode — unlock SpeakEasy to dictate, type, edit, copy, save, and export.";
+    : "Preview — unlock SpeakEasy to dictate, type, edit, copy, save, and export.";
 
-  if (unlocked) {
-    const accessName = licenseState.entitlement === "lifetime" ? "Lifetime access" : "Monthly access";
-    ui.licenseKicker.textContent = "Microsoft Store license verified";
-    ui.licenseTitle.textContent = `${accessName} active`;
+  if (unlocked && licenseState.mode === "purchased") {
+    ui.licenseKicker.textContent = isAndroidApp() ? "Payhip license active" : "Full version unlocked";
+    ui.licenseTitle.textContent = "Unlock full version active";
     ui.licenseDetail.textContent = "Dictation, editing, saving, copying, exporting, and saved settings are unlocked.";
     checkSavedDraft();
+  } else if (unlocked && licenseState.mode === "trial") {
+    ui.licenseKicker.textContent = "Free trial";
+    ui.licenseTitle.textContent = "Full access during your trial";
+    ui.licenseDetail.textContent = "Enjoy every feature free for three days from first launch.";
+    checkSavedDraft();
   } else {
-    ui.licenseKicker.textContent = "Free demonstration";
-    ui.licenseTitle.textContent = "Explore the room. Unlock when you’re ready.";
-    ui.licenseDetail.textContent = "$3.99 monthly or $14.99 lifetime with all future updates.";
+    ui.licenseKicker.textContent = "Preview";
+    ui.licenseTitle.textContent = "Dictation Room preview";
+    ui.licenseDetail.textContent = "Upgrade to unlock dictation, editing, exports, and saved settings.";
   }
+}
+
+function applyLocalAccessState() {
+  const platform = getPlatformKind();
+  const trial = getTrialState();
+  const access = computeAccess({
+    platform,
+    trial,
+    storeOwned: false,
+    payhipUnlocked: isPayhipUnlocked(),
+  });
+  applyLicenseState({ ...access, platform });
 }
 
 async function refreshLicense({ announce = false } = {}) {
-  if (!window.speakeasyStore?.getStatus) {
-    applyLicenseState({ access: "demo", entitlement: null, products: {}, reason: "Store licensing requires the Windows app." });
-    return;
-  }
-  if (announce) ui.purchaseMessage.textContent = "Checking your Microsoft Store purchases…";
-  try {
-    const state = await window.speakeasyStore.getStatus();
-    applyLicenseState(state);
-    if (announce) {
-      ui.purchaseMessage.textContent = hasFullAccess()
-        ? "Purchase restored. SpeakEasy is fully unlocked."
-        : "No active monthly or lifetime purchase was found for this Microsoft account.";
+  applyLocalAccessState();
+  const platform = getPlatformKind();
+  const trial = getTrialState();
+  let storeOwned = false;
+
+  if (platform === "windows" && window.speakeasyStore?.getUnlockStatus) {
+    try {
+      const unlock = await window.speakeasyStore.getUnlockStatus();
+      storeOwned = Boolean(unlock?.owned);
+    } catch {
+      storeOwned = false;
     }
-    if (hasFullAccess()) setTimeout(closeUpgrade, 900);
-  } catch {
-    applyLicenseState({ access: "demo", entitlement: null, products: {} });
-    if (announce) ui.purchaseMessage.textContent = "Microsoft Store could not verify a purchase. Please try again.";
+  }
+
+  const access = computeAccess({
+    platform,
+    trial,
+    storeOwned,
+    payhipUnlocked: isPayhipUnlocked(),
+  });
+
+  applyLicenseState({ ...access, platform });
+
+  if (announce) {
+    if (hasFullAccess()) {
+      ui.purchaseMessage.textContent = "SpeakEasy is fully unlocked.";
+      setTimeout(closeUnlock, 900);
+    } else if (platform === "windows") {
+      ui.purchaseMessage.textContent = "No active unlock purchase was found for this Microsoft account.";
+    }
   }
 }
 
-async function openPurchase(productName) {
-  if (!window.speakeasyStore?.openPurchase) {
-    ui.purchaseMessage.textContent = "Purchases are available from the packaged Microsoft Store version of SpeakEasy.";
+async function openPayhipListing() {
+  await openExternalUrl(PAYHIP_LISTING_URL);
+}
+
+async function purchaseUnlock() {
+  const platform = getPlatformKind();
+  ui.btnBuyUnlock.disabled = true;
+  const original = ui.btnBuyUnlock.textContent;
+  if (platform === "android") {
+    ui.btnBuyUnlock.textContent = "Opening Payhip…";
+    await openPayhipListing();
+    ui.purchaseMessage.textContent = "Complete checkout on Payhip, then paste your license key here.";
+    ui.btnBuyUnlock.disabled = false;
+    ui.btnBuyUnlock.textContent = original;
     return;
   }
-  const button = productName === "monthly" ? ui.btnBuyMonthly : ui.btnBuyLifetime;
-  const original = button.textContent;
-  button.disabled = true;
-  button.textContent = "Opening Microsoft Store…";
-  try {
-    const result = await window.speakeasyStore.openPurchase(productName);
-    ui.purchaseMessage.textContent = result?.ok
-      ? "Complete the purchase in Microsoft Store, return here, then select Restore purchase."
-      : (result?.message || "Microsoft Store could not open this purchase.");
-  } catch {
-    ui.purchaseMessage.textContent = "Microsoft Store could not open this purchase.";
-  } finally {
-    button.disabled = false;
-    button.textContent = original;
+  if (platform === "windows" && window.speakeasyStore?.purchaseUnlock) {
+    ui.btnBuyUnlock.textContent = "Opening Microsoft Store…";
+    try {
+      const result = await window.speakeasyStore.purchaseUnlock();
+      ui.purchaseMessage.textContent = result?.ok
+        ? "Purchase complete. SpeakEasy is unlocking…"
+        : (result?.message || "Purchase did not complete.");
+      await refreshLicense({ announce: Boolean(result?.ok) });
+    } catch {
+      ui.purchaseMessage.textContent = "Microsoft Store could not complete the purchase. Please try again.";
+    } finally {
+      ui.btnBuyUnlock.disabled = false;
+      ui.btnBuyUnlock.textContent = original;
+    }
+    return;
   }
+  ui.purchaseMessage.textContent = "Unlock is available in the Android or Microsoft Store app.";
+  ui.btnBuyUnlock.disabled = false;
+  ui.btnBuyUnlock.textContent = original;
+}
+
+async function submitPayhipLicense() {
+  const key = ui.licenseKeyInput?.value ?? "";
+  ui.btnSubmitLicense.disabled = true;
+  ui.purchaseMessage.textContent = "Verifying license…";
+  const result = await verifyAndUnlockPayhip(key);
+  ui.btnSubmitLicense.disabled = false;
+  if (result.ok) {
+    ui.purchaseMessage.textContent = "License verified. SpeakEasy is unlocked.";
+    await refreshLicense();
+    setTimeout(closeUnlock, 800);
+    return;
+  }
+  if (result.reason === "network") {
+    ui.purchaseMessage.textContent = "Could not reach Payhip. Check your connection and try again.";
+    return;
+  }
+  if (result.reason === "missing_secret") {
+    ui.purchaseMessage.textContent = "License verification is not configured in this build. Try again after updating the app.";
+    return;
+  }
+  ui.purchaseMessage.textContent = result.reason === "disabled"
+    ? "This license key is disabled. Contact support if you believe this is a mistake."
+    : "That license key is not valid. Check the key from your Payhip email and try again.";
 }
 
 function loadSettings() {
@@ -222,6 +343,10 @@ function readSettingsForm() {
 
 function showView(name) {
   const inSettings = name === "settings";
+  if (inSettings && !hasFullAccess()) {
+    openUnlock();
+    return;
+  }
   ui.dictationView.hidden = inSettings;
   ui.settingsView.hidden = !inSettings;
   if (inSettings) {
@@ -327,8 +452,8 @@ function handleFailure(mode, details = "") {
       msg = "Insufficient RAM available to process the audio chunk safely.";
       break;
     case "offline_first_launch":
-      title = "First Launch Offline";
-      msg = "The initial run requires internet connectivity once to download the 40MB Whisper model. Subsequent runs work 100% offline.";
+      title = "Speech Model Missing";
+      msg = "The bundled Whisper model could not be loaded. Reinstall SpeakEasy or contact support.";
       break;
     case "transcribe_fail":
       title = "Transcription Error";
@@ -344,27 +469,38 @@ function handleFailure(mode, details = "") {
   console.error(`[SpeakEasy Error] ${mode}: ${msg}`, details);
 }
 
+async function loadTransformers() {
+  if (!pipelineFn) {
+    const mod = await import("./vendor/transformers/transformers.min.js");
+    transformersEnv = mod.env;
+    pipelineFn = mod.pipeline;
+    transformersEnv.allowLocalModels = true;
+    transformersEnv.allowRemoteModels = false;
+    transformersEnv.localModelPath = "./models/";
+    transformersEnv.useBrowserCache = false;
+    const onnxWasm = transformersEnv.backends?.onnx?.wasm;
+    if (onnxWasm) {
+      onnxWasm.wasmPaths = "./vendor/transformers/";
+    }
+  }
+  return { env: transformersEnv, pipeline: pipelineFn };
+}
+
 // Model Loading & Caching
 async function ensureEngine() {
   if (transcriber) return transcriber;
 
-  if (!navigator.onLine && !localStorage.getItem("speakeasy_model_cached")) {
-    handleFailure("offline_first_launch");
-    throw new Error("First launch requires internet connectivity.");
-  }
-
   ui.progressWrap.hidden = false;
-  ui.progressLabel.textContent = "Downloading the private speech model (~40MB)…";
-  setStatus("Downloading Model", "live");
+  ui.progressLabel.textContent = "Loading the private speech model…";
+  setStatus("Loading Model", "live");
 
   try {
-    transformersEnv.allowLocalModels = false;
-    transformersEnv.useBrowserCache = true;
+    const { pipeline } = await loadTransformers();
 
     const modelByQuality = {
-      fast: "Xenova/whisper-tiny.en",
+      fast: "Xenova/whisper-base.en",
       balanced: "Xenova/whisper-base.en",
-      best: "Xenova/whisper-small.en",
+      best: "Xenova/whisper-base.en",
     };
     transcriber = await pipeline(
       "automatic-speech-recognition",
@@ -810,12 +946,11 @@ ui.transcriptEditor.addEventListener("input", () => {
   saveDraft();
 });
 
-ui.btnOpenUpgrade.addEventListener("click", openUpgrade);
-ui.btnCloseUpgrade.addEventListener("click", closeUpgrade);
-ui.btnContinueDemo.addEventListener("click", closeUpgrade);
-ui.btnBuyMonthly.addEventListener("click", () => openPurchase("monthly"));
-ui.btnBuyLifetime.addEventListener("click", () => openPurchase("lifetime"));
-ui.btnRestorePurchase.addEventListener("click", () => refreshLicense({ announce: true }));
+ui.btnOpenUpgrade.addEventListener("click", openUnlock);
+ui.btnCloseUnlock.addEventListener("click", closeUnlock);
+ui.btnContinuePreview.addEventListener("click", closeUnlock);
+ui.btnBuyUnlock.addEventListener("click", purchaseUnlock);
+ui.btnSubmitLicense.addEventListener("click", submitPayhipLicense);
 
 // Keyboard Shortcuts
 window.addEventListener("keydown", (e) => {
@@ -824,9 +959,9 @@ window.addEventListener("keydown", (e) => {
     hideConfirmation();
     return;
   }
-  if (e.key === "Escape" && !ui.upgradeModal.hidden) {
+  if (e.key === "Escape" && !ui.unlockModal.hidden) {
     e.preventDefault();
-    closeUpgrade();
+    closeUnlock();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -846,13 +981,17 @@ window.addEventListener("beforeunload", () => {
 applySettings();
 populateSettingsForm();
 updateWordAndCharCounts(ui.transcriptEditor.innerText);
+applyLocalAccessState();
 refreshLicense();
 
 window.addEventListener("focus", () => {
   if (!hasFullAccess()) refreshLicense();
 });
 
-if ("serviceWorker" in navigator) {
+if (
+  "serviceWorker" in navigator &&
+  !["localhost", "127.0.0.1"].includes(location.hostname)
+) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
   });

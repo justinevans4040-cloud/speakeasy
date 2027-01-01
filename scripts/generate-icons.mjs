@@ -5,10 +5,10 @@ import sharp from "sharp";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const assetsDir = resolve(root, "web", "assets");
-const sourceIcon = resolve(assetsDir, "speakeasy-emblem.png");
+const sourceIcon = resolve(assetsDir, "ff-gold-emblem.png");
 
 if (!existsSync(sourceIcon)) {
-  throw new Error("Master emblem source asset missing: web/assets/speakeasy-emblem.png");
+  throw new Error("Master emblem source asset missing: web/assets/ff-gold-emblem.png");
 }
 
 const standardTargets = [

@@ -1,15 +1,32 @@
-const CACHE_NAME = "speakeasy-app-v8";
+const CACHE_NAME = "speakeasy-app-v9";
 
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./audio-processor.js",
   "./manifest.webmanifest",
-  "./assets/speakeasy-emblem.png",
-  "./assets/speakeasy-room-background.webp",
+  "./lib/access.js",
+  "./lib/access-trial.js",
+  "./lib/payhip-license.js",
+  "./lib/platform.js",
+  "./lib/store-unlock.js",
+  "./lib/build-config.js",
+  "./lib/open-external-url.js",
+  "./assets/ff-gold-emblem.png",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
+  "./fonts/space-grotesk-500.woff2",
+  "./fonts/space-grotesk-700.woff2",
+  "./fonts/barlow-condensed-600.woff2",
+  "./fonts/chakra-petch-500.woff2",
+  "./fonts/jetbrains-mono-400.woff2",
+  "./vendor/transformers/transformers.min.js",
+  "./vendor/transformers/ort-wasm.wasm",
+  "./vendor/transformers/ort-wasm-threaded.wasm",
+  "./vendor/transformers/ort-wasm-simd.wasm",
+  "./vendor/transformers/ort-wasm-simd-threaded.wasm",
 ];
 
 self.addEventListener("install", (event) => {
@@ -29,8 +46,7 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  // Don't SW-cache the model CDN — transformers has its own cache
-  if (url.hostname.includes("jsdelivr") || url.hostname.includes("huggingface")) return;
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
     caches.match(request).then((cached) => {
@@ -38,17 +54,14 @@ self.addEventListener("fetch", (event) => {
       return fetch(request)
         .then((res) => {
           try {
-            if (url.origin === self.location.origin) {
-              const clone = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-            }
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
           } catch {
             /* ignore */
           }
           return res;
         })
         .catch(() => {
-          if (cached) return cached;
           if (request.mode === "navigate") return caches.match("./index.html");
           return Response.error();
         });

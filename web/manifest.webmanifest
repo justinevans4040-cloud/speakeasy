@@ -4,8 +4,8 @@
   "description": "Private on-device voice dictation from ForgeFront Systems",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#080806",
-  "theme_color": "#080806",
+  "background_color": "#0A0B0C",
+  "theme_color": "#0A0B0C",
   "orientation": "any",
   "icons": [
     {

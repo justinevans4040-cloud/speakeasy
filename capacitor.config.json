@@ -1,0 +1,8 @@
+{
+  "appId": "com.wakeforged.speakeasy",
+  "appName": "SpeakEasy",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
