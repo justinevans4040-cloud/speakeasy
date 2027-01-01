@@ -98,6 +98,9 @@ jobs:
 
   android-apk:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -114,9 +117,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Root Dependencies
         run: npm install
 
@@ -125,6 +125,9 @@ jobs:
           VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
           VITE_PAYHIP_PRODUCT_SECRET: ${{ secrets.VITE_PAYHIP_PRODUCT_SECRET }}
         run: npm run build
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses >/dev/null
 
       - name: Sync Capacitor Android
         run: npx cap sync android

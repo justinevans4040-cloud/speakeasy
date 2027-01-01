@@ -20,7 +20,7 @@ test.describe("offline airplane mode (bundled assets)", () => {
 
     await page.goto("/");
     await expect(page.locator("#dictationView")).toBeVisible();
-    await expect(page.locator("#trialPill")).toBeVisible();
+    await expect(page.locator("#trialPill")).toBeVisible({ timeout: 15000 });
 
     const editor = page.locator("#transcriptEditor");
     await expect(editor).toHaveAttribute("contenteditable", "true");

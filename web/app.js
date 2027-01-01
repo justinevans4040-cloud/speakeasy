@@ -147,7 +147,10 @@ function configureUnlockModal() {
 }
 
 function updateTrialPill() {
-  const show = licenseState.mode === "trial" && licenseState.trialDaysLeft > 0;
+  const show =
+    hasFullAccess() &&
+    licenseState.mode === "trial" &&
+    Number(licenseState.trialDaysLeft) > 0;
   ui.trialPill.hidden = !show;
   if (show) {
     const days = licenseState.trialDaysLeft;
@@ -190,7 +193,20 @@ function applyLicenseState(state) {
   }
 }
 
+function applyLocalAccessState() {
+  const platform = getPlatformKind();
+  const trial = getTrialState();
+  const access = computeAccess({
+    platform,
+    trial,
+    storeOwned: false,
+    payhipUnlocked: isPayhipUnlocked(),
+  });
+  applyLicenseState({ ...access, platform });
+}
+
 async function refreshLicense({ announce = false } = {}) {
+  applyLocalAccessState();
   const platform = getPlatformKind();
   const trial = getTrialState();
   let storeOwned = false;
@@ -958,6 +974,7 @@ window.addEventListener("beforeunload", () => {
 applySettings();
 populateSettingsForm();
 updateWordAndCharCounts(ui.transcriptEditor.innerText);
+applyLocalAccessState();
 refreshLicense();
 
 window.addEventListener("focus", () => {

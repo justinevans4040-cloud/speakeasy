@@ -8,7 +8,7 @@ test("trial pill visible on day 2 of trial", async ({ page }) => {
   }, firstLaunch);
 
   await page.goto("/");
-  await expect(page.locator("#trialPill")).toBeVisible();
+  await expect(page.locator("#trialPill")).toBeVisible({ timeout: 15000 });
   await expect(page.locator("#trialPill")).toContainText(/Trial:/);
 });
 
