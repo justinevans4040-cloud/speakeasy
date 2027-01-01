@@ -158,6 +158,10 @@ jobs:
           SHA256=$(grep -E 'SHA256:' /tmp/cert-info.txt | head -1 | sed -E 's/.*SHA256:[[:space:]]*//')
           echo "ANDROID_SIGNER_SHA256=${SHA256}" >> "$GITHUB_ENV"
           echo "::notice title=Android release keystore SHA-256::${SHA256}"
+          {
+            echo "### Android release signer SHA-256 (certificate)"
+            echo "\`${SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assemble release APK
         run: |
@@ -173,7 +177,15 @@ jobs:
       - name: Verify APK release signature SHA-256
         run: |
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          apksigner verify --print-certs "$APK" | tee /tmp/apk-certs.txt
+          APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
+          if [[ ! -x "$APKSIGNER" ]]; then
+            APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1)
+          fi
+          if [[ ! -x "$APKSIGNER" ]]; then
+            echo "::error::apksigner not found under ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/apk-certs.txt
           APK_SHA=$(grep -E 'SHA-256 digest:' /tmp/apk-certs.txt | head -1 | sed -E 's/.*SHA-256 digest:[[:space:]]*//; s/[[:space:]]*$//')
           echo "APK signer SHA-256: ${APK_SHA}"
           echo "Keystore SHA-256:   ${ANDROID_SIGNER_SHA256}"

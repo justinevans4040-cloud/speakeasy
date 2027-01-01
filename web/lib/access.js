@@ -6,8 +6,6 @@ import {
 } from "./access-trial.js";
 import { PAYHIP_UNLOCK_KEY, verifyPayhipLicense } from "./payhip-license.js";
 import { PAYHIP_LISTING_URL, PAYHIP_PRODUCT_SECRET } from "./build-config.js";
-
-export { PAYHIP_UNLOCK_KEY };
 import { getPlatformKind } from "./platform.js";
 import { resolveUnlockFromStoreStatus } from "./store-unlock.js";
 
