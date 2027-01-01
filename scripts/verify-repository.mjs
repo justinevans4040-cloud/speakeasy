@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const failures = [];
 const required = [
-  "capacitor.config.ts",
+  "capacitor.config.json",
   "android/app/src/main/java/com/wakeforged/speakeasy/MainActivity.java",
   "web/index.html",
   "web/styles.css",
@@ -91,8 +91,8 @@ if (existsSync(resolve(root, "electron/index.js")) && existsSync(resolve(root, "
   if (!html.includes("payhip.com")) failures.push("Payhip connect-src or listing reference is missing.");
 }
 
-if (existsSync(resolve(root, "capacitor.config.ts"))) {
-  const cap = readFileSync(resolve(root, "capacitor.config.ts"), "utf8");
+if (existsSync(resolve(root, "capacitor.config.json"))) {
+  const cap = readFileSync(resolve(root, "capacitor.config.json"), "utf8");
   if (/url:\s*["']https?:\/\//.test(cap)) {
     failures.push("capacitor.config.ts must not load a remote URL; bundle dist/ inside the APK.");
   }

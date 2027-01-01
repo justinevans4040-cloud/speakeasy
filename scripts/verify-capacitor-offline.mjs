@@ -5,15 +5,25 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const failures = [];
 
-const capTs = resolve(root, "capacitor.config.ts");
-if (!existsSync(capTs)) failures.push("capacitor.config.ts is missing.");
+const capJson = resolve(root, "capacitor.config.json");
+if (!existsSync(capJson)) failures.push("capacitor.config.json is missing.");
 else {
-  const text = readFileSync(capTs, "utf8");
-  if (/server\s*:\s*\{[^}]*url\s*:/s.test(text) || /url:\s*["']https?:\/\//.test(text)) {
-    failures.push("capacitor.config.ts must not set server.url to a remote site (offline bundle required).");
+  const text = readFileSync(capJson, "utf8");
+  if (/wakeforged\.com\/speakeasy/.test(text)) {
+    failures.push("capacitor.config.json must not load the remote wakeforged wrapper.");
   }
-  if (!/webDir:\s*["']dist["']/.test(text)) {
-    failures.push('capacitor.config.ts webDir must be "dist" for local asset bundling.');
+  if (!/"webDir"\s*:\s*"dist"/.test(text)) {
+    failures.push('capacitor.config.json webDir must be "dist" for local asset bundling.');
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    failures.push("capacitor.config.json is not valid JSON.");
+    parsed = null;
+  }
+  if (parsed?.server?.url) {
+    failures.push("capacitor.config.json must not set server.url (offline bundle required).");
   }
 }
 

@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("offline airplane mode (bundled assets)", () => {
-  test.beforeEach(async ({ context }) => {
+  test.beforeEach(async ({ context, page }) => {
+    await page.addInitScript(() => {
+      if (navigator.serviceWorker?.getRegistrations) {
+        navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()));
+      }
+    });
     await context.route("**/*", (route) => {
       const url = route.request().url();
       if (url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost")) {

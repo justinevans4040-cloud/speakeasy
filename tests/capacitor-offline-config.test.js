@@ -8,10 +8,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("capacitor offline bundle config", () => {
   it("does not point at remote wakeforged wrapper", () => {
-    const cap = readFileSync(resolve(root, "capacitor.config.ts"), "utf8");
-    assert.ok(!/server\s*:\s*\{[^}]*url/.test(cap));
-    assert.ok(!cap.includes("wakeforged.com/speakeasy"));
-    assert.match(cap, /webDir:\s*["']dist["']/);
+    const cap = JSON.parse(readFileSync(resolve(root, "capacitor.config.json"), "utf8"));
+    assert.equal(cap.webDir, "dist");
+    assert.ok(!cap.server?.url);
+    assert.notEqual(cap.appId, "");
   });
 
   it("uses SpeakEasy Payhip listing in committed build config", () => {
