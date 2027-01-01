@@ -1,13 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
-function ConvertTo-DemoResult([string]$Reason) {
-    [ordered]@{
-        access      = 'demo'
-        entitlement = $null
-        products    = [ordered]@{}
-        reason      = $Reason
-    }
-}
+$addonToken = if ($env:STORE_ADDON_TOKEN) { $env:STORE_ADDON_TOKEN } else { 'unlock_full_version' }
+$explicitId = $env:STORE_ADDON_ID
 
 function Wait-WindowsRuntimeOperation($Operation, [Type]$ResultType) {
     $asTaskMethod = [System.WindowsRuntimeSystemExtensions].GetMethods() |
@@ -34,53 +28,49 @@ try {
 
     $context = [Windows.Services.Store.StoreContext]::GetDefault()
     if (-not $context) {
-        throw 'Microsoft Store context is unavailable. Install and launch SpeakEasy from Microsoft Store.'
+        throw 'Microsoft Store context is unavailable.'
     }
 
-    $kinds = [string[]]@('Durable', 'Subscription')
+    $kinds = [string[]]@('Durable')
     $query = Wait-WindowsRuntimeOperation ($context.GetAssociatedStoreProductsAsync($kinds)) ([Windows.Services.Store.StoreProductQueryResult])
     $license = Wait-WindowsRuntimeOperation ($context.GetAppLicenseAsync()) ([Windows.Services.Store.StoreAppLicense])
 
-    $activeStoreIds = @{}
-    foreach ($entry in $license.AddOnLicenses.GetEnumerator()) {
-        if ($entry.Value.IsActive) {
-            $activeStoreIds[$entry.Key] = $true
-        }
-    }
-
-    $products = [ordered]@{}
+    $products = @()
     foreach ($entry in $query.Products.GetEnumerator()) {
         $product = $entry.Value
-        $name = switch ($product.InAppOfferToken) {
-            'speakeasy_monthly' { 'monthly' }
-            'speakeasy_lifetime' { 'lifetime' }
-            default { $null }
-        }
-        if (-not $name) { continue }
-
-        $owned = [bool]($product.IsInUserCollection -or $activeStoreIds.ContainsKey($product.StoreId))
-        $products[$name] = [ordered]@{
+        $products += [ordered]@{
             storeId        = $product.StoreId
             offerToken     = $product.InAppOfferToken
             title          = $product.Title
             formattedPrice = $product.Price.FormattedPrice
-            owned          = $owned
         }
     }
 
-    $entitlement = $null
-    if ($products.Contains('lifetime') -and $products.lifetime.owned) {
-        $entitlement = 'lifetime'
-    } elseif ($products.Contains('monthly') -and $products.monthly.owned) {
-        $entitlement = 'monthly'
+    $addOnLicenses = @()
+    foreach ($entry in $license.AddOnLicenses.GetEnumerator()) {
+        $l = $entry.Value
+        $addOnLicenses += [ordered]@{
+            skuStoreId = $l.SkuStoreId
+            offerToken = $l.InAppOfferToken
+            isActive   = $l.IsActive
+        }
     }
 
     [ordered]@{
-        access      = if ($entitlement) { 'full' } else { 'demo' }
-        entitlement = $entitlement
-        products    = $products
-        reason      = if ($entitlement) { $null } else { 'No active SpeakEasy purchase was found for this Microsoft account.' }
+        packaged      = $true
+        storeAvailable = $true
+        products      = $products
+        addOnLicenses = $addOnLicenses
+        addonToken    = $addonToken
+        explicitId    = $explicitId
+    } | ConvertTo-Json -Compress -Depth 8
+}
+catch {
+    [ordered]@{
+        packaged       = $false
+        storeAvailable = $false
+        catalogError   = $_.Exception.Message
+        products       = @()
+        addOnLicenses  = @()
     } | ConvertTo-Json -Compress -Depth 6
-} catch {
-    ConvertTo-DemoResult $_.Exception.Message | ConvertTo-Json -Compress -Depth 6
 }

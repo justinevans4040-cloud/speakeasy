@@ -17,7 +17,10 @@
     "files": [
       "index.js",
       "preload.js",
+      "store-unlock-service.js",
       "store-license.ps1",
+      "lib/**/*",
+      "store-bridge/out-bridge/SpeakEasyBridge.exe",
       "dist/**/*"
     ],
     "afterPack": "./scripts/apply-fuses.js",

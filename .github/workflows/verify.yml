@@ -8,7 +8,36 @@ on:
     branches: [ main ]
 
 jobs:
-  verify-and-build:
+  unit-and-web-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Root Dependencies
+        run: npm install
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build Web Application
+        env:
+          VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Playwright access flows (incl. offline / airplane mode)
+        run: npm run test:e2e
+
+  verify-and-build-windows:
     runs-on: windows-latest
     steps:
       - name: Checkout Code
@@ -18,10 +47,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
+          cache: npm
 
       - name: Install Root Dependencies
-        run: npm ci
+        run: npm install
 
       - name: Install Electron Dependencies
         run: npm --prefix electron ci
@@ -29,13 +58,22 @@ jobs:
       - name: Verify Repository Structure & Security
         run: npm run verify
 
+      - name: Unit tests
+        run: npm test
+
       - name: Audit Electron Dependencies
         run: npm --prefix electron audit --audit-level=high
 
       - name: Audit Root Dependencies
         run: npm audit --audit-level=high
 
+      - name: Build Store bridge
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File electron/store-bridge/build.ps1
+
       - name: Build Web Application
+        env:
+          VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
         run: npm run build
 
       - name: Stage Windows Application
@@ -57,3 +95,96 @@ jobs:
             electron/build/*.sha256
           if-no-files-found: error
           retention-days: 30
+
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Root Dependencies
+        run: npm install
+
+      - name: Build web assets
+        env:
+          VITE_PAYHIP_LISTING_URL: https://payhip.com/b/lt21w
+          VITE_PAYHIP_PRODUCT_SECRET: ${{ secrets.VITE_PAYHIP_PRODUCT_SECRET }}
+        run: npm run build
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Verify bundled web assets in Android tree
+        env:
+          ANDROID_BUNDLE_CHECK: "1"
+        run: node scripts/verify-capacitor-offline.mjs
+
+      - name: Configure release signing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${KEYSTORE_B64:-}" ]]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/release.keystore
+            cat > android/keystore.properties <<EOF
+          storeFile=/tmp/release.keystore
+          storePassword=${KEYSTORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+            echo "SIGNING=release" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v -keystore /tmp/ci-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=SpeakEasy CI,O=ForgeFront,C=US"
+            cat > android/keystore.properties <<EOF
+          storeFile=/tmp/ci-debug.keystore
+          storePassword=android
+          keyAlias=androiddebugkey
+          keyPassword=android
+          EOF
+            echo "SIGNING=ci-throwaway" >> "$GITHUB_ENV"
+          fi
+
+      - name: Assemble release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK contains bundled public/index.html
+        run: |
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          node scripts/verify-apk-assets.mjs "$APK"
+
+      - name: Upload android-apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Signing note
+        run: |
+          if [[ "${SIGNING}" == "ci-throwaway" ]]; then
+            echo "::notice::APK signed with a CI-generated throwaway debug keystore (no release secrets configured)."
+          else
+            echo "::notice::APK signed with ANDROID_RELEASE_KEYSTORE_BASE64 release keystore."
+          fi

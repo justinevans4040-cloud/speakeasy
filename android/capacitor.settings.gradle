@@ -1,0 +1,6 @@
+// Updated by `npx cap sync android` in CI; local paths target workspace node_modules.
+include ':capacitor-android'
+project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/android/capacitor')
+
+include ':capacitor-browser'
+project(':capacitor-browser').projectDir = new File('../node_modules/@capacitor/browser/android')
